@@ -3,6 +3,9 @@ uuid = "3c499bf4-8795-40ff-83c0-5639be88f347"
 authors = ["Frankie Robertson <frankie@robertson.name>"]
 version = "0.3.0"
 
+[workspace]
+projects = ["test"]
+
 [deps]
 ArraysOfArrays = "65a8f2f4-9b39-5baf-92e2-a9cc46fdf018"
 BSplines = "488c2830-172b-11e9-1591-253b8a7df96d"
@@ -27,10 +30,9 @@ ComputerAdaptiveTesting = "5a0d4f34-1f62-4a66-80fe-87aba0485488"
 ComputerAdaptiveTestingExt = "ComputerAdaptiveTesting"
 
 [compat]
-Aqua = "^0.8.2"
 ArraysOfArrays = "^0.6.2"
 BSplines = "^0.3.3"
-ComputerAdaptiveTesting = "^0.4.0"
+ComputerAdaptiveTesting = "^0.4.1"
 CondaPkg = "0.2"
 ConstructionBase = "1.5.8"
 DataFrames = "^1.5.0"
@@ -38,23 +40,10 @@ Distributions = "^0.25.49"
 DocStringExtensions = "0.9.4"
 FillArrays = "^1.7.0"
 FittedItemBanks = "^0.7.1"
-JET = "^0.7, ^0.8, ^0.9"
-Optim = "^1.7.8"
 Pkg = "^1.8"
 Preferences = "1.4.3"
-PsychometricsBazaarBase = "0.8.2"
-RCall = "^0.14.1"
+PsychometricsBazaarBase = "0.8.9"
+RCall = "^0.14.15"
 Random = "^1.8"
 StaticArrays = "1.9.13"
-Test = "^1.11"
-julia = "^1.11"
-
-[extras]
-Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
-ComputerAdaptiveTesting = "5a0d4f34-1f62-4a66-80fe-87aba0485488"
-JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
-Optim = "429524aa-4258-5aef-a3af-852621145aeb"
-Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
-
-[targets]
-test = ["Aqua", "ComputerAdaptiveTesting", "JET", "Optim", "Test"]
+julia = "^1.13"

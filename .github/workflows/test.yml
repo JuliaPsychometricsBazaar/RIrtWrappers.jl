@@ -18,7 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.11'
+          - '1.13'
+          - '~1.14.0-0'
         os:
           - ubuntu-latest
         arch:
@@ -30,7 +31,12 @@ jobs:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
       - uses: julia-actions/cache@v1
-      - name: Set resolve env
+      - uses: julia-actions/julia-downgrade-compat@v2
+        if: ${{ matrix.version == '1.13' }}
+        with:
+          projects: '.,test'
+      - name: Resolve development dependencies
+        if: ${{ matrix.version != '1.13' }}
         run: |
           julia --project=. -e 'using Pkg;
                                     Pkg.develop([
@@ -38,8 +44,14 @@ jobs:
                                     ]);
                                     Pkg.resolve();
                                     Pkg.instantiate()'
+        env:
+          JULIA_PKG_PRECOMPILE_AUTO: '0'
+      - name: Instantiate minimum dependencies
+        if: ${{ matrix.version == '1.13' }}
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+        env:
+          JULIA_PKG_PRECOMPILE_AUTO: '0'
       - name: Fix rcall
         run: julia --project=. src/FixRCall.jl
       - name: Run tests
-        run: |
-          julia --project=. -e 'using Pkg; Pkg.test()'
+        run: julia --project=. -e 'using Pkg; Pkg.test(; allow_reresolve=${{ matrix.version != '1.13' }})'
