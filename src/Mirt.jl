@@ -17,6 +17,7 @@ using CondaPkg
 using RCall
 using FittedItemBanks
 using DataFrames
+using Distributions: Logistic
 using FillArrays: Fill
 using ArraysOfArrays: VectorOfArrays, VectorOfVectors
 using FittedItemBanks: monopoly_coefficients
@@ -97,7 +98,7 @@ function fit_mirt_nt_rows(df; kwargs...)
     row_dicts, irt_model = fit_mirt_dict_rows(df; kwargs...)
     @debug "Converting to dictionary of named tuples"
     # TODO: Can we do this without going via each row being a dict?
-    for (k, v) in items(row_dicts)
+    for (k, v) in pairs(row_dicts)
         row_dicts[k] = (; v...)
     end
     return row_dicts, irt_model
@@ -138,7 +139,7 @@ end
 """
 Fit a monotonic polynomial IRT model to the data in `df`.
 
-Returns a [`FittedItemBanks.MonopolyItemBank`](@extref).
+Returns a logistic `CdfItemBank` with a `MonotonicPolynomial` predictor.
 """
 function fit_monopoly(df; return_raw = false, monopoly_k = 1, kwargs...)
     function fit()
@@ -148,7 +149,8 @@ function fit_monopoly(df; return_raw = false, monopoly_k = 1, kwargs...)
     function convert(params)
         (items_as, items_xi, items_bs) = extract_and_convert_monopoly_params(
             monopoly_k, params)
-        return MonopolyItemBank(items_as, items_xi, items_bs), collect(keys(params))
+        predictor = MonotonicPolynomial(items_as, items_xi, items_bs)
+        return CdfItemBank(Logistic(), predictor), String.(keys(params))
     end
     handle_return_raw(fit, convert, return_raw)
 end
@@ -164,7 +166,7 @@ end
 """
 Fit a B-spline IRT model to the data in `df`.
 
-Returns a [`FittedItemBanks.BSplineItemBank`](@extref).
+Returns a logistic `CdfItemBank` with a `BSplinePredictor`.
 """
 function fit_spline(df; return_raw = false, spline_args = nothing, kwargs...)
     if spline_args isa AbstractVector
@@ -189,16 +191,16 @@ function fit_spline(df; return_raw = false, spline_args = nothing, kwargs...)
     end
     function convert(params, irt_model)
         theta_lim = rcopy(R"""attributes($irt_model)$Internals$theta_lim""")
-        bases = []
+        bases = BSplineBasis[]
         proc_params = VectorOfVectors{Float64}()
         for (name, item_params) in pairs(params)
-            @info "Item $name" item_params values(item_params)
             spline_arg = spline_args !== nothing ? spline_args[name] : nothing
             basis = spline_arg_to_bspline_basis(theta_lim, spline_arg)
             push!(bases, basis)
             push!(proc_params, Float64.(values(item_params)))
         end
-        return BSplineItemBank(bases, proc_params), collect(keys(params))
+        predictor = BSplinePredictor(bases, proc_params)
+        return CdfItemBank(Logistic(), predictor), String.(keys(params))
     end
     handle_return_raw(fit, convert, return_raw, true)
 end
@@ -206,14 +208,16 @@ end
 """
 Fit a Generalized Partial Credit Model (GPCM) to the data in `df`.
 
-Returns a [`FittedItemBanks.GPCMItemBank`](@extref).
+Returns a `GPCMItemBank` for scalar abilities. Categories are numbered from 1.
 """
 function fit_gpcm(df; return_raw = false, kwargs...)
     fit() = fit_mirt_df(df; model = 1, itemtype = "gpcm", kwargs...)
     function convert(params)
-        discriminations = permutedims(Matrix{Float64}(select(params, r"a\d+")))
-        cut_points = permutedims(Matrix{Float64}(select(params, r"d\d+")))
-        return GPCMItemBank(discriminations, cut_points), params[!, "label"]
+        # mirt adds a category intercept dₖ to k*a*θ. The step from k-1 to k
+        # subtracts dₖ₋₁ - dₖ. Shorter items have trailing NA coefficients.
+        intercepts = select(params, r"^d\d+$")
+        thresholds = [-diff(collect(skipmissing(row))) for row in eachrow(intercepts)]
+        return GPCMItemBank(; thresholds, discriminations = params.a1), params.label
     end
     handle_return_raw(fit, convert, return_raw)
 end
@@ -224,7 +228,7 @@ Fit a 4PL model to the data in `df`.
 Returns a [`FittedItemBanks.ItemBank4PL`](@extref).
 """
 function fit_4pl(df; return_raw = false, kwargs...)
-    fit() = fit_irt_df(df; model = 1, itemtype = "4PL", return_raw = return_raw, kwargs...)
+    fit() = fit_irt_df(df; model = 1, itemtype = "4PL", kwargs...)
     function convert(params)
         ItemBank4PL(params[!, "b"], params[!, "a"], params[!, "g"], 1.0 .- params[!, "u"]),
         params[!, "label"]
@@ -238,7 +242,7 @@ Fit a 3PL model to the data in `df`.
 Returns a [`FittedItemBanks.ItemBank3PL`](@extref).
 """
 function fit_3pl(df; return_raw = false, kwargs...)
-    fit() = fit_irt_df(df; model = 1, itemtype = "3PL", return_raw = return_raw, kwargs...)
+    fit() = fit_irt_df(df; model = 1, itemtype = "3PL", kwargs...)
     function convert(params)
         ItemBank3PL(params[!, "b"], params[!, "a"], params[!, "g"]), params[!, "label"]
     end
@@ -251,7 +255,7 @@ Fit a 2PL model to the data in `df`.
 Returns a [`FittedItemBanks.ItemBank2PL`](@extref).
 """
 function fit_2pl(df; return_raw = false, kwargs...)
-    fit() = fit_irt_df(df; model = 1, itemtype = "2PL", return_raw = return_raw, kwargs...)
+    fit() = fit_irt_df(df; model = 1, itemtype = "2PL", kwargs...)
     convert(params) = ItemBank2PL(params[!, "b"], params[!, "a"]), params[!, "label"]
     handle_return_raw(fit, convert, return_raw)
 end
@@ -259,16 +263,17 @@ end
 """
 Fit a 2PL MIRT model to the data in `df`.
 
-Returns a [`FittedItemBanks.ItemBankMirt2PL`](@extref).
+Returns a logistic `CdfItemBank` with a `SlopeIntercept` predictor. Pass a vector
+of abilities even when `dims == 1`.
 """
 function fit_mirt_2pl(df, dims; return_raw = false, kwargs...)
     function fit()
-        fit_mirt_df(df; model = dims, itemtype = "2PL", return_raw = return_raw, kwargs...)
+        fit_mirt_df(df; model = dims, itemtype = "2PL", kwargs...)
     end
     function convert(params)
-        difficulties = params[!, "d"]
-        discriminations = Matrix{Float64}(permutedims(select(params, r"a\d+")))
-        return ItemBankMirt2PL(difficulties, discriminations), params[!, "label"]
+        # mirt adds d, whereas SlopeIntercept subtracts its intercept.
+        slopes = permutedims(Matrix{Float64}(select(params, r"^a\d+$")))
+        return CdfItemBank(Logistic(); intercepts = -params.d, slopes), params.label
     end
     handle_return_raw(fit, convert, return_raw)
 end
@@ -287,10 +292,16 @@ function handle_return_raw(fit, convert, return_raw, pass_raw = false)
     end
 end
 
+probtrace(irt_model, index, ability::AbstractVector) =
+    probtrace(irt_model, index, permutedims(ability))
+
 function probtrace(irt_model, index, ability)
     traceline = R"""
     item <- extract.item($irt_model, $index)
-    probtrace(item, $ability)
+    # mirt constructs the spline basis over the supplied evaluation range.
+    theta <- $ability
+    if (is(item, "spline")) theta <- c(theta, $irt_model@Internals$theta_lim)
+    probtrace(item, theta)
     """
     return rcopy(traceline)[1, :]
 end

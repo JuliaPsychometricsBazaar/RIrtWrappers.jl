@@ -3,15 +3,12 @@
 using CondaPkg
 CondaPkg.activate!(ENV)
 
-using ComputerAdaptiveTesting.Aggregators: TrackedResponses, NullAbilityTracker, AbilityOptimizer
-using ComputerAdaptiveTesting.Responses: BareResponses, ResponseType
 using ComputerAdaptiveTesting.Compat: MirtCAT as MirtCATCompat, CatR as CatRCompat
-using PsychometricsBazaarBase.Optimizers: MultiDimOptimOptimizer, NelderMead
-using FittedItemBanks.DummyData: dummy_full
-using FittedItemBanks: OneDimContinuousDomain, VectorContinuousDomain, SimpleItemBankSpec, StdModel3PL, StdModel4PL, BooleanResponse
+using FittedItemBanks.DummyData: dummy_item_bank
+using FittedItemBanks: ItemBank4PL
 using Random: Xoshiro
 using RIrtWrappers: require_mirtcat, require_catr
-using ComputerAdaptiveTesting: NextItemRules, Stateful, require_testext
+using ComputerAdaptiveTesting: Stateful, require_testext
 
 
 MirtCAT = require_mirtcat()
@@ -20,12 +17,7 @@ TestExt = require_testext()
 
 rng = Xoshiro(42)
 
-(item_bank, _, __) = dummy_full(
-    rng,
-    SimpleItemBankSpec(StdModel4PL(), OneDimContinuousDomain(), BooleanResponse());
-    num_questions = 10,
-    num_testees = 2
-)
+item_bank = dummy_item_bank(rng, ItemBank4PL, 10)
 
 @testset "MirtCAT 1 dim $method" for method in ["EAP", "ML", "MAP"]
     mirtcat = MirtCAT.StatefulMirtCatNoRollbacks(MirtCAT.make_mirtcat(
@@ -55,13 +47,7 @@ end
     TestExt.test_ability(catr, compatcat, 10)
 end
 
-(item_bank_2d, _, __) = dummy_full(
-    rng,
-    SimpleItemBankSpec(StdModel4PL(), VectorContinuousDomain(), BooleanResponse()),
-    2;
-    num_questions = 10,
-    num_testees = 2
-)
+item_bank_2d = dummy_item_bank(rng, ItemBank4PL, 10, 2)
 
 # "EAP", "ML", "MAP"
 @testset "MirtCAT 2 dim $method" for method in ["MAP"]

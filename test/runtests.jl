@@ -15,6 +15,12 @@ end
     include("./irt.jl")
 end
 
+using ComputerAdaptiveTesting
+
+@testset "cat round trip" begin
+    include("./cat/roundtrip.jl")
+end
+
 @testset "cat basic" begin
     include("./cat/basic.jl")
 end

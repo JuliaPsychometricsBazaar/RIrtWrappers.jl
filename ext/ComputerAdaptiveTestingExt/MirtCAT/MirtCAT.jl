@@ -74,14 +74,14 @@ end
 """
 $(SIGNATURES)
 
-Makes an [MirtCatDesign](@ref) object from the given `mirt_params` which can be any
+Makes an [`MirtCatDesign`](@ref) object from the given `mirt_params` which can be any
 supported implementation for [FittedItemBanks.AbstractItemBank](@extref) or a raw R
 object supported by `mirtCAT`'s `mo` argument.
 
 The `criteria`, `method`, `start_item`, `design`, `quadpts` and `theta_range`
 arguments will be passed directly to R `mirtCAT` function.
 
-The return value is tuple of the [MirtCatDesign](@ref) object, and the raw R
+The return value is tuple of the [`MirtCatDesign`](@ref) object, and the raw R
 object passed as the `mo` argument for the item bank.
 """
 function make_mirtcat(
@@ -357,7 +357,7 @@ $(TYPEDEF)
 StatefulMirtCatNoRollbacks(design::MirtCatDesign) -> StatefulMirtCatNoRollbacks
 ```
 
-Adapter type for [MirtCatDesign](@ref) into a [ComputerAdaptiveTesting.Stateful](@extref) implementation.
+Adapter type for [`MirtCatDesign`](@ref) into a [ComputerAdaptiveTesting.Stateful](@extref) implementation.
 This implementation does not support rollbacks.
 """
 struct StatefulMirtCatNoRollbacks{T} <: StatefulMirtCat
@@ -370,7 +370,7 @@ $(TYPEDEF)
 StatefulMirtCatWithRollbacks(design::MirtCatDesign) -> StatefulMirtCatWithRollbacks
 ```
 
-Adapter type for [MirtCatDesign](@ref) into a [ComputerAdaptiveTesting.Stateful](@extref)
+Adapter type for [`MirtCatDesign`](@ref) into a [ComputerAdaptiveTesting.Stateful](@extref)
 implementation supporting rollbacks.
 This implementation uses deep copies to support rollbacks an may consume a lot of memory.
 """
