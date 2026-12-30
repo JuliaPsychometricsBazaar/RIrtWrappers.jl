@@ -2,69 +2,60 @@ using CondaPkg
 
 CondaPkg.activate!(ENV)
 
-using ComputerAdaptiveTesting
 using DataFrames
-using FittedItemBanks: AbstractItemBank, ItemResponse, resp_vec
+using FittedItemBanks: AbstractItemBank, ItemResponse, resp_vec, domdims,
+                       MonotonicPolynomial, BSplinePredictor, SlopeIntercept,
+                       ItemBank4PL, GPCMItemBank
+using FittedItemBanks.DummyData: dummy_full
 using Random
-using RIrtWrappers: KernSmoothIRT, Mirt, require_mirtcat
+using RIrtWrappers: KernSmoothIRT, Mirt
 using Test
 
-MirtCat = require_mirtcat()
-
 rng = Xoshiro(42)
+_, _, dich_responses = dummy_full(rng, ItemBank4PL; num_questions = 8, num_testees = 500)
+const dich_df = DataFrame(Int.(permutedims(dich_responses)), :auto)
+# The tests compare probabilities at the fitted coefficients. A coarse EM
+# tolerance keeps the fits short without changing the comparison tolerance.
+const fit_options = (; return_raw = true, verbose = false, TOL = 0.01)
+const mirt_dich_fits = [Mirt.fit_2pl, Mirt.fit_3pl, Mirt.fit_4pl]
 
-const dich_df = DataFrame(
-    Dict("Q$qidx" => rand(rng, 0:1, 10) for qidx in 1:10); copycols = false)
-
-const rand_ord_df = DataFrame(
-    Dict("Q$qidx" => rand(rng, 0:2, 10) for qidx in 1:10); copycols = false)
-
-const mirt_dich_fits = [
-    Mirt.fit_2pl,
-    Mirt.fit_3pl,
-    Mirt.fit_4pl
-]
-
-@testset "mirt dichotomous fits" begin
-    for fitter in mirt_dich_fits
-        local item_bank_jl, item_bank_r
-        @testset "Fit" begin
-            item_bank_jl, _labels, item_bank_r = fitter(dich_df; return_raw=true)
-            @test item_bank_jl isa AbstractItemBank
-        end
-        roundtripped_item_bank_r = MirtCat.prepare_item_bank_params(item_bank_jl)
-        @testset "Same resp" for sample_item in (1, 7, 9), point in (-1.4, -0.5, 0.0, 1.4)
-            ir = ItemResponse(item_bank_jl, sample_item)
-            @test isapprox(
-                Mirt.probtrace(item_bank_r, sample_item, point),
-                resp_vec(ir, point);
-                rtol=0.01
-            )
-            @test isapprox(
-                Mirt.probtrace(roundtripped_item_bank_r, sample_item, point),
-                resp_vec(ir, point);
-                rtol=0.01
-            )
-        end
+function check_probabilities(bank, model, points = (-1.4, -0.5, 0.0, 1.4))
+    for i in eachindex(bank), θ in points
+        @test resp_vec(ItemResponse(bank, i), θ) ≈ Mirt.probtrace(model, i, θ)
     end
 end
 
+@testset "mirt dichotomous fits" for fitter in mirt_dich_fits
+    bank, labels, model = fitter(dich_df; fit_options...)
+    @test labels == names(dich_df)
+    @test domdims(bank) == 0
+    check_probabilities(bank, model)
+end
+
+@testset "mirt nonlinear fits" for (fitter, predictor) in
+        ((Mirt.fit_monopoly, MonotonicPolynomial), (Mirt.fit_spline, BSplinePredictor))
+    bank, labels, model = fitter(dich_df; fit_options...)
+    @test labels == names(dich_df)
+    @test bank.predictor isa predictor
+    check_probabilities(bank, model)
+end
+
+@testset "mirt vector abilities" for dims in (1, 2)
+    bank, labels, model = Mirt.fit_mirt_2pl(dich_df, dims; fit_options...)
+    @test labels == names(dich_df)
+    @test bank.predictor isa SlopeIntercept
+    @test domdims(bank) == dims
+    check_probabilities(bank, model, [zeros(dims), [0.4, -1.2][1:dims]])
+end
+
 @testset "mirt ordinal models" begin
-    uniq_ord_df = copy(rand_ord_df)
-    for col in propertynames(uniq_ord_df)
-        uniq_ord_df[1:3, col] = [0, 1, 2]
-    end
-
-    @test Mirt.fit_gpcm(uniq_ord_df)[1] isa AbstractItemBank
-
-    hetro_ord_df = copy(rand_ord_df)
-    hetro_ord_df[!, :Q4] = [0 for _ in 1:10]
-
-    @test Mirt.fit_gpcm(hetro_ord_df)[1] isa AbstractItemBank skip=true
-
-    hetro_ord_df[1, :Q4] = 2
-
-    @test Mirt.fit_gpcm(hetro_ord_df)[1] isa AbstractItemBank skip=true
+    _, _, responses = dummy_full(rng, GPCMItemBank; num_questions = 8, num_testees = 500)
+    df = DataFrame(permutedims(responses) .- 1, :auto)
+    @test !allequal(length.(unique.(eachcol(df))))
+    bank, labels, model = Mirt.fit_gpcm(df; fit_options...)
+    @test labels == names(df)
+    @test domdims(bank) == 0
+    check_probabilities(bank, model)
 end
 
 @testset "ksirt dichotomous fit" begin

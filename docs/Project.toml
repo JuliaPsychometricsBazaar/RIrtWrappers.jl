@@ -6,3 +6,6 @@ DocumenterInterLinks = "d12716ef-a0f6-4df4-a9f1-a5a34e75c656"
 Preferences = "21216c6a-2e73-6563-6e65-726566657250"
 RCall = "6f49c342-dc21-5d91-9882-a32aef131414"
 RIrtWrappers = "3c499bf4-8795-40ff-83c0-5639be88f347"
+
+[sources]
+RIrtWrappers = {path = ".."}
