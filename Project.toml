@@ -30,12 +30,13 @@ ComputerAdaptiveTesting = "5a0d4f34-1f62-4a66-80fe-87aba0485488"
 ComputerAdaptiveTestingExt = "ComputerAdaptiveTesting"
 
 [sources]
-FittedItemBanks = {url = "https://github.com/JuliaPsychometricsBazaar/FittedItemBanks.jl.git", rev = "7ba5cea3a5c79f5d33c95b8cf163ed314c2800e1"}
+FittedItemBanks = {url = "https://github.com/JuliaPsychometricsBazaar/FittedItemBanks.jl.git", rev = "b3ae3eff910ebe36ec9dda3842a1e333fc12cf10"}
+PsychometricsBazaarBase = {url = "https://github.com/JuliaPsychometricsBazaar/PsychometricsBazaarBase.jl.git", rev = "96e60720b704b1075e0d073a26a2647781462b32"}
 
 [compat]
 ArraysOfArrays = "^0.6.2"
 BSplines = "^0.3.3"
-ComputerAdaptiveTesting = "^0.4.0"
+ComputerAdaptiveTesting = "^0.4.1"
 CondaPkg = "0.2"
 ConstructionBase = "1.5.8"
 DataFrames = "^1.5.0"
@@ -45,7 +46,7 @@ FillArrays = "^1.7.0"
 FittedItemBanks = "^0.7.7"
 Pkg = "^1.8"
 Preferences = "1.4.3"
-PsychometricsBazaarBase = "0.8.2"
+PsychometricsBazaarBase = "0.8.11"
 RCall = "^0.14.1"
 Random = "^1.8"
 StaticArrays = "1.9.13"

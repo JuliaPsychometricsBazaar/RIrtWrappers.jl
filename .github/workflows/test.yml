@@ -31,9 +31,14 @@ jobs:
           arch: ${{ matrix.arch }}
       - uses: julia-actions/cache@v1
       - name: Instantiate dependencies
-        run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
-      - name: Fix rcall
-        run: julia --project=. src/FixRCall.jl
+        run: julia --project=. -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp=false)'
+      # Aqua also loads RCall from an isolated project without LocalPreferences.toml.
+      - name: Build RCall against the CondaPkg installation
+        run: |
+          julia --project=. -e '
+            using CondaPkg, Pkg
+            ENV["R_HOME"] = joinpath(CondaPkg.envdir(), "lib", "R")
+            Pkg.build("RCall")'
       - name: Run tests
         run: |
           julia --project=. -e 'using Pkg; Pkg.test()'

@@ -4,8 +4,8 @@ CondaPkg.activate!(ENV)
 
 using Test
 using ComputerAdaptiveTesting: require_testext
-using FittedItemBanks.DummyData: dummy_full
-using FittedItemBanks: OneDimContinuousDomain, VectorContinuousDomain, SimpleItemBankSpec, StdModel3PL, StdModel4PL, BooleanResponse
+using FittedItemBanks.DummyData: dummy_item_bank
+using FittedItemBanks: ItemBank3PL, ItemBank4PL
 using Random: Xoshiro
 using RIrtWrappers: require_mirtcat, require_catr
 
@@ -15,12 +15,7 @@ TestExt = require_testext()
 
 rng = Xoshiro(42)
 
-(item_bank, _, __) = dummy_full(
-    rng,
-    SimpleItemBankSpec(StdModel3PL(), OneDimContinuousDomain(), BooleanResponse());
-    num_questions = 4,
-    num_testees = 2
-)
+item_bank = dummy_item_bank(rng, ItemBank3PL, 4)
 
 @testset "MirtCAT" begin
     cat = MirtCAT.StatefulMirtCatWithRollbacks(MirtCAT.make_mirtcat(
@@ -60,12 +55,7 @@ end
 end
 
 @testset "Extra item bank tests" begin
-    (extra_item_bank, _, __) = dummy_full(
-        rng,
-        SimpleItemBankSpec(StdModel4PL(), OneDimContinuousDomain(), BooleanResponse());
-        num_questions = 10,
-        num_testees = 2
-    )
+    extra_item_bank = dummy_item_bank(rng, ItemBank4PL, 10)
 
     @testset "MirtCAT" begin
         cat = MirtCAT.StatefulMirtCatWithRollbacks(MirtCAT.make_mirtcat(
@@ -87,13 +77,7 @@ end
         TestExt.test_stateful_cat_item_bank_1d_dich_ib(cat, extra_item_bank)
     end
 
-    (item_bank_2d, _, __) = dummy_full(
-        rng,
-        SimpleItemBankSpec(StdModel3PL(), VectorContinuousDomain(), BooleanResponse()),
-        2;
-        num_questions = 4,
-        num_testees = 2
-    )
+    item_bank_2d = dummy_item_bank(rng, ItemBank3PL, 4, 2)
 
     @testset "MirtCAT 2D item bank" begin
         cat = MirtCAT.StatefulMirtCatWithRollbacks(MirtCAT.make_mirtcat(

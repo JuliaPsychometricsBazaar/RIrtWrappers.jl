@@ -3,23 +3,21 @@
 using CondaPkg
 CondaPkg.activate!(ENV)
 
-using ComputerAdaptiveTesting.Aggregators: TrackedResponses, NullAbilityTracker, AbilityOptimizer
+using ComputerAdaptiveTesting.Aggregators: TrackedResponses, NullAbilityTracker
 using ComputerAdaptiveTesting.Responses: BareResponses, ResponseType
 using ComputerAdaptiveTesting.Compat: MirtCAT as MirtCATCompat
-using PsychometricsBazaarBase.Optimizers: MultiDimOptimOptimizer, NelderMead
 using FittedItemBanks.DummyData: dummy_full
-using FittedItemBanks: OneDimContinuousDomain, VectorContinuousDomain, SimpleItemBankSpec, StdModel3PL, StdModel4PL, BooleanResponse, ItemResponse
+using FittedItemBanks: ItemBank4PL, ItemResponse
 using Random: Xoshiro
-using RIrtWrappers: require_mirtcat, require_catr
+using RIrtWrappers: require_mirtcat
 using ComputerAdaptiveTesting: NextItemRules
 
 
 MirtCAT = require_mirtcat()
-CatR = require_catr()
 
 (item_bank, _, responses) = dummy_full(
     Xoshiro(42),
-    SimpleItemBankSpec(StdModel4PL(), OneDimContinuousDomain(), BooleanResponse());
+    ItemBank4PL;
     num_questions = 10,
     num_testees = 2
 )
@@ -54,7 +52,7 @@ end
 
 (item_bank_2d, abilities_2d, responses_2d) = dummy_full(
     Xoshiro(42),
-    SimpleItemBankSpec(StdModel4PL(), VectorContinuousDomain(), BooleanResponse()),
+    ItemBank4PL,
     2;
     num_questions = 10,
     num_testees = 2
@@ -79,10 +77,8 @@ end
         item_bank_2d,
         NullAbilityTracker()
     )
-    @info "responses" tracked_responses.responses
-    integrator = MirtCATCompat.setup_integrator([-6.0, -6.0], [6.0, 6.0], MirtCATCompat.mirtcat_quadpts(2))
-    optimizer = AbilityOptimizer(MultiDimOptimOptimizer([-6.0, -6.0], [6.0, 6.0], NelderMead()))
-    ability_estimator = MirtCATCompat.ability_estimator_aliases[method](; integrator, optimizer, ncomp=2)
+    rules = MirtCATCompat.assemble_rules(; criteria = "Drule", method, ncomp = 2)
+    ability_estimator = rules.ability_estimator
 
     # Ability estimate
     ability = ability_estimator(tracked_responses)

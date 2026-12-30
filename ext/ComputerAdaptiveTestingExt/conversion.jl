@@ -1,72 +1,35 @@
 using FittedItemBanks
-using Distributions: Logistic
-using PsychometricsBazaarBase.ConstDistributions: std_logistic, normal_scaled_logistic
+using Distributions: Logistic, params
 
-function prepare_item_bank_nt(item_bank)
-    error("Not implemented: Cannot prepare item bank params for $(typeof(item_bank))")
+function logistic_parameters(bank::AbstractItemBank)
+    throw(ArgumentError("CAT conversion requires a linear logistic item bank, got $(typeof(bank))"))
 end
 
-function get_logistic_scaling_factor(item_bank::Union{TransferItemBank, SlopeInterceptTransferItemBank, CdfMirtItemBank, SlopeInterceptMirtItemBank})
-    if !(item_bank.distribution isa Logistic)
-        error("Unsupported distribution type: $(item_bank.distribution)")
+function logistic_parameters(
+        bank::CdfItemBank{<:Logistic, <:Union{DifficultyDiscrimination, SlopeIntercept}})
+    location, scale = params(bank.response_function.distribution)
+    predictor = bank.predictor
+    if !iszero(location)
+        p = convert(SlopeIntercept, predictor)
+        predictor = SlopeIntercept(p.intercepts .+ location, p.slopes)
     end
-    logdist = item_bank.distribution
-    if logdist == std_logistic
-        return 1.0
-    elseif logdist == normal_scaled_logistic
-        return logistic_to_normal_scaling_factor
-    else
-        return 1.0 / logdist.scale
+    return (; predictor, D = inv(scale), asymptotes = (;))
+end
+
+logistic_parameters(bank::LogItemBank) = logistic_parameters(bank.inner_bank)
+
+function logistic_parameters(bank::GuessAndSlipItemBank)
+    inner = logistic_parameters(bank.inner_bank)
+    lower, upper = bank.guesses, 1 .- bank.slips
+    if !isempty(inner.asymptotes)
+        # Apply the outer affine transformation to both inner endpoints.
+        width = upper .- lower
+        upper = lower .+ width .* get(inner.asymptotes, :u, 1)
+        lower = lower .+ width .* get(inner.asymptotes, :g, 0)
     end
-end
-
-function prepare_item_bank_nt(item_bank::TransferItemBank)
-    return (;
-        d=item_bank.difficulties,
-        a=item_bank.discriminations,
-        D=get_logistic_scaling_factor(item_bank),
-    )
-end
-
-function prepare_item_bank_nt(item_bank::SlopeInterceptTransferItemBank)
-    return (;
-        i=item_bank.intercepts,
-        s=item_bank.slopes,
-        D=get_logistic_scaling_factor(item_bank),
-    )
-end
-
-function prepare_item_bank_nt(item_bank::CdfMirtItemBank)
-    return (;
-        d=item_bank.difficulties,
-        a=item_bank.discriminations,
-        D=get_logistic_scaling_factor(item_bank),
-    )
-end
-
-function prepare_item_bank_nt(item_bank::SlopeInterceptMirtItemBank)
-    return (;
-        i=item_bank.intercepts,
-        s=permutedims(item_bank.slopes),
-        D=get_logistic_scaling_factor(item_bank),
-    )
-end
-
-function prepare_item_bank_nt(item_bank::GuessAndSlipItemBank)
-    guesses_zeros, slips_zeros = FittedItemBanks.guess_slip_indicators(item_bank)
-    if guesses_zeros && slips_zeros
-        return prepare_item_bank_nt(item_bank.inner_bank)
-    elseif guesses_zeros
-        return (; prepare_item_bank_nt(item_bank.inner_bank)..., u=1.0 .- item_bank.slips)
-    elseif slips_zeros
-        return (; prepare_item_bank_nt(item_bank.inner_bank)..., g=item_bank.guesses)
-    else
-        return (; prepare_item_bank_nt(item_bank.inner_bank)..., g=item_bank.guesses, u=1.0 .- item_bank.slips)
-    end
-end
-
-# TODO: Will be in Base soon
-function delete(a::NamedTuple{an}, field::Symbol) where {an}
-    names = Base.diff_names(an, (field,))
-    NamedTuple{names}(a)
+    # Omitted parameters and explicit zero asymptotes select different mirt models.
+    p = item_params(bank, 1)
+    guess = haskey(p, :guess) ? (; g = lower) : (;)
+    slip = haskey(p, :slip) ? (; u = upper) : (;)
+    return (; inner..., asymptotes = (; guess..., slip...))
 end

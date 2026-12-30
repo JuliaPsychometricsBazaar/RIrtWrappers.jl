@@ -1,7 +1,9 @@
 [deps]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+ComputerAdaptiveTesting = "5a0d4f34-1f62-4a66-80fe-87aba0485488"
 CondaPkg = "992eb4ea-22a4-4c89-a5bb-47a3300528ab"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 FittedItemBanks = "3f797b09-34e4-41d7-acf6-3302ae3248a5"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 RIrtWrappers = "3c499bf4-8795-40ff-83c0-5639be88f347"
@@ -9,6 +11,7 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
+ComputerAdaptiveTesting = {url = "https://github.com/JuliaPsychometricsBazaar/ComputerAdaptiveTesting.jl.git", rev = "bd8da8f6b80c72c63a43346a68887c16f7eaab63"}
 RIrtWrappers = {path = ".."}
 
 [compat]

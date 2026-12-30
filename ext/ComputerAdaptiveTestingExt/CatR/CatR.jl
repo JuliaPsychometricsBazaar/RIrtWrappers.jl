@@ -3,7 +3,6 @@ module CatR
 using ComputerAdaptiveTesting: Stateful
 using ComputerAdaptiveTesting.Responses: BareResponses, Response, add_response!, pop_response!
 using FittedItemBanks: AbstractItemBank, BooleanResponse
-using PsychometricsBazaarBase.ConstDistributions: logistic_to_normal_scaling_factor 
 
 using DocStringExtensions
 using RCall

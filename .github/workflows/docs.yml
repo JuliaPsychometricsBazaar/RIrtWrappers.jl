@@ -20,7 +20,7 @@ jobs:
         with:
           version: '1.13'
       - name: Instantiate dependencies
-        run: julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+        run: julia --project=docs -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp=false)'
       - name: Fix rcall
         run: julia --project=docs src/FixRCall.jl
       - uses: julia-actions/julia-buildpkg@v1
