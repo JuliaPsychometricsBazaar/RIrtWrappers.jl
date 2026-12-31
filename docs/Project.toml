@@ -8,5 +8,5 @@ RCall = "6f49c342-dc21-5d91-9882-a32aef131414"
 RIrtWrappers = "3c499bf4-8795-40ff-83c0-5639be88f347"
 
 [sources]
-ComputerAdaptiveTesting = {url = "https://github.com/JuliaPsychometricsBazaar/ComputerAdaptiveTesting.jl.git", rev = "bd8da8f6b80c72c63a43346a68887c16f7eaab63"}
+ComputerAdaptiveTesting = {url = "https://github.com/JuliaPsychometricsBazaar/ComputerAdaptiveTesting.jl.git", rev = "6fe5b7ba28dae8cad6f22626397994c1637fb970"}
 RIrtWrappers = {path = ".."}
