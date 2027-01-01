@@ -69,7 +69,19 @@ A type wrapping an mirtCAT `mirtCAT_design` object.
 """
 mutable struct MirtCatDesign{T}
     inner::T
+    counts::Union{Nothing, Vector{Int}}
 end
+
+function model_counts(model)
+    # A graded bank with only two categories still uses Julia categories 1:2.
+    categorical = rcopy(R"""
+        any($(model)@Data$K > 2) ||
+            any($(model)@Model$itemtype %in% c("graded", "gpcm", "nominal"))
+    """)
+    return categorical ? rcopy(Vector{Int}, R"$(model)@Data$K") : nothing
+end
+
+MirtCatDesign(inner) = MirtCatDesign(inner, model_counts(R"$(inner)$test@mo"))
 
 """
 $(SIGNATURES)
@@ -113,7 +125,7 @@ function make_mirtcat(
         design=design,
         kwargs...
     )
-    (MirtCatDesign(mirt_design), mirt_params_prepared)
+    return (MirtCatDesign(mirt_design), mirt_params_prepared)
 end
 
 function next_item(mirt_design::MirtCatDesign; kwargs...)
@@ -133,7 +145,7 @@ function add_response!(mirt_design::MirtCatDesign, index, value)
     ensure_r_library_loaded()
     design = mirt_design.inner
     new_design = R"""
-    updateDesign($design, $index, $(Int(value)))
+    updateDesign($design, $index, $(r_response(mirt_design.counts, index, value)))
     """
     mirt_design.inner = new_design
 end
@@ -144,6 +156,7 @@ end
 
 function add_response_with_rollback!(mirt_design::MirtCatDesign, new_item, new_response)
     ensure_r_library_loaded()
+    new_response = r_response(mirt_design.counts, new_item, new_response)
     r_mirt_design = mirt_design.inner
     new_r_mirt_design = R"""
         old_r_mirt_design <- c(
@@ -156,11 +169,11 @@ function add_response_with_rollback!(mirt_design::MirtCatDesign, new_item, new_r
     """
     old_r_mirt_design = R"old_r_mirt_design"
     mirt_design.inner = new_r_mirt_design
-    return (MirtCatDesign(old_r_mirt_design), mirt_design)
+    return (MirtCatDesign(old_r_mirt_design, mirt_design.counts), mirt_design)
 end
 
 function add_response_with_rollback!(mirt_design::MirtCatDesign, response::Response)
-    add_response!(mirt_design, response.index, response.value)
+    add_response_with_rollback!(mirt_design, response.index, response.value)
 end
 
 function reset!(mirt_design::MirtCatDesign)
@@ -254,6 +267,10 @@ function get_responses(mirt_design::MirtCatDesign)
     """)
     num_items_answered = count(x -> !ismissing(x), items_answered)
     items_answered_in_order = collect(Int, items_answered[1:num_items_answered])
+    if mirt_design.counts !== nothing
+        values = Int[responses[i] + 1 for i in items_answered_in_order]
+        return BareResponses(MultinomialResponse(), items_answered_in_order, values)
+    end
     responses_in_order = Bool.(responses[item_idx] for item_idx in items_answered_in_order)
     return BareResponses(BooleanResponse(), items_answered_in_order, responses_in_order)
 end
@@ -330,7 +347,7 @@ function Sim.run_cat(cat_config::Sim.CatLoop{RulesT},
         @debug "Querying" next_label
         response = get_response(next_index, next_label)
         @debug "Got response" response
-        add_response!(rules, Response(BooleanResponse(), next_index, response))
+        add_response!(rules, next_index, response)
         terminating = should_terminate(rules)
         if new_response_callback !== nothing
             new_response_callback(get_responses(rules), get_ability(rules), terminating)
@@ -441,6 +458,7 @@ function Stateful.set_item_bank!(config::StatefulMirtCat, item_bank)
     class(full_design) <- "mirtCAT_design"
     full_design
     """
+    config.design.counts = model_counts(item_bank_r)
     config.design.inner = new_mirt_design
     maybe_empty_rollbacks!(config)
 end
