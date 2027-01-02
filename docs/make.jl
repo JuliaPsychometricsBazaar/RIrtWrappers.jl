@@ -14,7 +14,7 @@ const CatR = RIrtWrappers.require_catr()
 
 links = InterLinks(
     "ComputerAdaptiveTesting" => ("https://juliapsychometricsbazaar.github.io/ComputerAdaptiveTesting.jl/dev/"),
-    "FittedItemBanks" => ("https://juliapsychometricsbazaar.github.io/FittedItemBanks.jl/dev/"),
+    "FittedItemBanks" => ("https://juliapsychometricsbazaar.github.io/FittedItemBanks/stable/"),
 )
 
 makedocs(;
