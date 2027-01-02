@@ -32,3 +32,7 @@ end
 @testset "cat criteria" begin
     include("./cat/criteria.jl")
 end
+
+@testset "cat polytomous" begin
+    include("./cat/polytomous.jl")
+end
